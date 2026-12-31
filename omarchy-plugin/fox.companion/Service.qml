@@ -141,6 +141,7 @@ Item {
         // pre-mirrored right-facing row (keeps the sleep z's readable) instead of flipping
         readonly property bool spriteUseR: window.spriteInfo.side && window.facingRight && window.spriteInfo.rowR !== undefined
         property string bubbleText: ""
+        property bool bubbleLong: false
 
         // Butterfly State
         property bool butterflyVisible: false
@@ -257,6 +258,7 @@ Item {
           } else if (r < 0.50) {
             window.mode = "sit"
             window.modeTimer = 300 + Math.floor(Math.random() * 240)
+            window.maybeFoxFortune()
           } else if (r < 0.62) {
             window.startButterflyWatch()
           } else if (r < 0.73) {
@@ -307,9 +309,34 @@ Item {
           }
         }
 
-        function showBubble(msg) {
+        function showBubble(msg, ms, long) {
+          window.bubbleLong = long === true
+          bubbleHideTimer.interval = ms || 1600
           window.bubbleText = msg
           bubbleHideTimer.restart()
+        }
+
+        // Fox Fortune: when the fox sits down, at most every 5 minutes, ask the fox-fortune
+        // server (fox-fortune in ~/Work/tries) for a line. Quiet if it isn't running.
+        property string fortuneUrl: "http://localhost:8080/fortune.json"
+        property real lastFortuneAt: Date.now() - 300000 + 30000
+
+        function maybeFoxFortune() {
+          if (window.fortuneUrl === "" || Date.now() - window.lastFortuneAt < 300000) return
+          window.lastFortuneAt = Date.now()
+          var xhr = new XMLHttpRequest()
+          xhr.timeout = 3000
+          xhr.onreadystatechange = function() {
+            if (xhr.readyState !== XMLHttpRequest.DONE || xhr.status !== 200) return
+            try {
+              var f = JSON.parse(xhr.responseText)
+              if (typeof f.fortune !== "string" || f.fortune === "" || window.mode !== "sit") return
+              var line = f.fortune.slice(0, 160)
+              window.showBubble("🥠 " + line, Math.min(9000, 2500 + line.length * 55), true)
+            } catch (e) {}
+          }
+          xhr.open("GET", window.fortuneUrl)
+          xhr.send()
         }
 
         function showBearBubble(msg) {
@@ -848,7 +875,10 @@ Item {
 
           Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: -16
+            y: window.bubbleLong ? -height - 2 : -16
+            width: window.bubbleLong ? 220 : implicitWidth
+            wrapMode: window.bubbleLong ? Text.WordWrap : Text.NoWrap
+            horizontalAlignment: Text.AlignHCenter
             textFormat: Text.PlainText
             text: window.bubbleText
             visible: window.bubbleText !== "" && !window.selectorOpen

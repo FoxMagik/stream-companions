@@ -873,13 +873,36 @@
   let ballX = 300, ballY = 300, ballVx = 4.0, ballVy = 0, ballFloorY = 400, ballBoopsLeft = 4;
   let bearState = "hidden", bearX = -WIDTH - 20, bearY = y, bearFacingRight = true, bearTimer = 18 * 60, bearExitX = -WIDTH - 20, bearBubbleTimeout = null;
 
-  function showBubble(text, ms = 1400) {
+  function showBubble(text, ms = 1400, long = false) {
+    Object.assign(fox.bubble.style, long
+      ? { whiteSpace: "normal", width: "200px", textAlign: "center", lineHeight: "1.3" }
+      : { whiteSpace: "nowrap", width: "", textAlign: "", lineHeight: "" });
     fox.bubble.textContent = text;
     fox.bubble.style.opacity = "1";
     if (foxBubbleTimeout) clearTimeout(foxBubbleTimeout);
     foxBubbleTimeout = setTimeout(() => {
       fox.bubble.style.opacity = "0";
     }, ms);
+  }
+
+  // Fox Fortune: off here by default (this script runs on every site). To turn it on for one
+  // site, run localStorage.fox_fortune_url = "http://localhost:8080/fortune.json" in its console.
+  let FORTUNE_URL = "";
+  try { FORTUNE_URL = localStorage.getItem("fox_fortune_url") || ""; } catch (e) {}
+  const FORTUNE_EVERY_MS = 5 * 60000;
+  let lastFortuneAt = Date.now() - FORTUNE_EVERY_MS + 30000;
+
+  function maybeFoxFortune() {
+    if (!FORTUNE_URL || Date.now() - lastFortuneAt < FORTUNE_EVERY_MS) return;
+    lastFortuneAt = Date.now();
+    fetch(FORTUNE_URL, { signal: AbortSignal.timeout(3000) })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((f) => {
+        if (!f || typeof f.fortune !== "string" || !f.fortune || mode !== "sit") return;
+        const line = f.fortune.slice(0, 160);
+        showBubble("🥠 " + line, Math.min(9000, 2500 + line.length * 55), true);
+      })
+      .catch(() => {});
   }
 
   function showBearBubble(text, ms = 1800) {
@@ -955,6 +978,7 @@
   function startSit() {
     mode = "sit";
     modeTimer = 600 + Math.random() * 480;
+    maybeFoxFortune();
   }
 
   function startNap() {

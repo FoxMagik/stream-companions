@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pocket-companions-v8';
+const CACHE_NAME = 'pocket-companions-v9';
 const ASSETS = [
   './chromebook-pet.html',
   './stream-fox.html',
